@@ -1,12 +1,18 @@
 <script lang="ts">
+    // ============================================================================
+    // HALAMAN DEPAN & PORTAL LOGIN 3 ROLE (OWNER, PETUGAS, ADMIN)
+    // Menggunakan adegan WebGL 3D interaktif (lib/scene.ts) sebagai latar belakang.
+    // Mengarahkan kursor ke ujung layar (atau panah keyboard) akan menggerakkan kamera
+    // 3D ke zona yang sesuai dan memunculkan kartu login role tersebut.
+    // ============================================================================
     import { api } from '../lib/api';
     import { simpanUser } from '../lib/auth.svelte';
     import { Scene } from '../lib/scene';
     import type { Role, User } from '../lib/tipe';
 
-    // Landing page dan login. Kursor ke ujung atas = Owner, kiri bawah = Petugas, kanan bawah = Admin.
     let { aktif }: { aktif: boolean } = $props();
 
+    // Konfigurasi ketiga pintu login dan lokasi sudut layarnya.
     const PINTU: { role: Role; label: string; posisi: string }[] = [
         { role: 'owner', label: 'Owner', posisi: 'ujung atas' },
         { role: 'petugas', label: 'Petugas', posisi: 'ujung kiri bawah' },
@@ -21,7 +27,8 @@
     let mengirim = $state(false);
     const form: Partial<Record<Role, HTMLFormElement>> = {};
 
-    // Nyalakan latar 3D saat landing tampil, hentikan saat disembunyikan supaya hemat CPU.
+    // Nyalakan loop render WebGL saat halaman Landing aktif, dan matikan saat sudah login
+    // agar GPU/CPU tidak terpakai sia-sia di belakang layar.
     $effect(() => {
         if (!aktif) return;
         setZona(null);
@@ -29,13 +36,17 @@
         return () => Scene.stop();
     });
 
-    // Aktifkan satu pintu: form muncul, kamera 3D ikut berpindah.
+    // Aktifkan zona tertentu dan sinkronkan posisi kamera 3D di Scene.
     function setZona(z: Role | null) {
         zona = z;
         Scene.setZona(z);
     }
 
-    // Zona dari posisi kursor: muncul saat kursor mendekati ujung layar.
+    // Hitung zona mana yang ditunjuk kursor berdasarkan sudut polar dari tengah layar:
+    // - Radius ter-normalisasi < 0.32: area tengah netral (tidak ada portal terbuka)
+    // - Sudut -150..30 derajat (atas): Owner
+    // - Sudut -30..90 derajat (kanan bawah): Admin
+    // - Sisanya (kiri bawah): Petugas
     function zonaDari(x: number, y: number): Role | null {
         const w = view.clientWidth, h = view.clientHeight;
         const dx = x - w / 2, dy = y - h / 2;
@@ -46,14 +57,14 @@
         return 'petugas';
     }
 
-    // Form yang sedang diisi tidak boleh tertutup karena kursor bergeser.
+    // Kunci portal agar tidak mendadak tertutup saat user sedang mengetik atau memfokuskan input.
     function terkunci(): boolean {
         const f = zona && form[zona];
         if (!f) return false;
         return f.contains(document.activeElement) || [...f.elements].some(el => el instanceof HTMLInputElement && el.value);
     }
 
-    // Kosongkan semua form dan hilangkan pesan error.
+    // Kosongkan semua form login dan hapus pesan error sebelumnya.
     function reset() {
         Object.values(form).forEach(f => f.reset());
         error = {};
@@ -62,18 +73,21 @@
 
     const diKartu = (e: Event) => !!(e.target as HTMLElement).closest('.portal-card');
 
+    // Update arah pandangan halus kamera 3D sesuai pointer, dan buka zona bila tidak sedang terkunci.
     function gerak(e: PointerEvent) {
         Scene.setMouse(e.clientX / view.clientWidth * 2 - 1, e.clientY / view.clientHeight * 2 - 1);
         if (diKartu(e) || terkunci()) return;
         setZona(zonaDari(e.clientX, e.clientY));
     }
 
+    // Klik di luar kartu akan mereset input yang sedang terbuka lalu memilih zona di titik klik.
     function tekan(e: PointerEvent) {
         if (diKartu(e)) return;
         reset();
         setZona(zonaDari(e.clientX, e.clientY));
     }
 
+    // Aksesibilitas keyboard: Escape menutup kartu, tombol panah memilih pintu role & memfokuskan input.
     function tombol(e: KeyboardEvent) {
         if (!aktif) return;
         if (e.key === 'Escape') { reset(); setZona(null); return; }
@@ -85,7 +99,7 @@
         }
     }
 
-    // Embun di kaca bereaksi lembut terhadap kursor.
+    // Efek kaca miring 3D + sorotan cahaya mengikuti kursor di atas kartu login.
     function miring(e: PointerEvent) {
         const card = e.currentTarget as HTMLElement;
         const r = card.getBoundingClientRect();
@@ -96,13 +110,15 @@
         card.style.setProperty('--gy', `${(py + 0.5) * 100}%`);
     }
 
+    // Kembalikan sudut kartu menjadi datar saat kursor meninggalkan kartu.
     function lurus(e: PointerEvent) {
         const card = e.currentTarget as HTMLElement;
         card.style.setProperty('--rx', '0deg');
         card.style.setProperty('--ry', '0deg');
     }
 
-    // Kirim login. Kalau akunnya benar tapi pintunya salah, tolak dan beri tahu pintu yang benar.
+    // [KISI 1 - FORM LOGIN & SUBMIT] Proses submit login: kirim username & password ke /auth/login, lalu pastikan role akun
+    // cocok dengan pintu yang dipakai. Jika tidak cocok, tampilkan petunjuk pintu yang benar.
     async function login(e: SubmitEvent, role: Role) {
         e.preventDefault();
         const f = e.currentTarget as HTMLFormElement;

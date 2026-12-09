@@ -385,6 +385,8 @@ h3 .badge { margin-left: 6px; vertical-align: 1px; }
 .badge-admin { color: #8ec5ff; background: rgba(102, 173, 255, .18); border-color: rgba(102, 173, 255, .35); }
 .badge-petugas { color: #5ce6fa; background: rgba(51, 217, 242, .18); border-color: rgba(51, 217, 242, .35); }
 .badge-owner { color: #c4b0ff; background: rgba(169, 143, 255, .18); border-color: rgba(169, 143, 255, .35); }
+.badge-aktif { color: #fbbf24; background: rgba(251, 191, 36, .16); border-color: rgba(251, 191, 36, .35); }
+.badge-selesai { color: #4ade80; background: rgba(74, 222, 128, .16); border-color: rgba(74, 222, 128, .35); }
 
 .plat {
     display: inline-block; padding: 3px 9px;
@@ -519,6 +521,7 @@ th.right, td.right { text-align: right; }
 .lp-ttd p { margin: 0; }
 .lp-ttd span { display: block; height: 52px; border-bottom: 1px solid #111827; margin-bottom: 4px; }
 
+/* [KISI 3 - CETAK STRUK & @media print] Sembunyikan elemen selain #print-area & atur lebar kertas thermal 72mm */
 @media print {
     body.printing > *:not(#print-area) { display: none !important; }
     body.printing { background: #fff; }

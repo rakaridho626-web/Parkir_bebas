@@ -1,4 +1,9 @@
 <script lang="ts">
+    // ============================================================================
+    // HALAMAN DATA MASTER ADMIN (AREA, TARIF, KENDARAAN, USER, LOG AKTIVITAS)
+    // Menggunakan pendekatan data-driven (konfigurasi objek Tab) sehingga satu layout
+    // tabel + pencarian + grafik 3D melayani semua tab Admin tanpa duplikasi markup.
+    // ============================================================================
     import { tick } from 'svelte';
     import Batang3D from '../komponen/Batang3D.svelte';
     import Donat3D from '../komponen/Donat3D.svelte';
@@ -10,10 +15,9 @@
     import { bukaForm, konfirmasi, toast } from '../lib/ui.svelte';
     import type { Area, Field, Kendaraan, Log, Tarif, User } from '../lib/tipe';
 
-    // Data master admin: CRUD Area, Tarif, Kendaraan, User, dan Log Aktivitas.
-    // Semua tab memakai tampilan yang sama, bedanya ada di pengaturan tiap tab.
     let { tab, user }: { tab: string; user: User } = $props();
 
+    // Daftar navigasi chip di header halaman Data Master.
     const TAB = [
         { id: 'area', label: 'Area' },
         { id: 'tarif', label: 'Tarif' },
@@ -25,7 +29,7 @@
     const ROLE_USER = ['admin', 'petugas', 'owner'];
 
     type Baris = Record<string, any>;
-    // gaya = cara sel digambar di tabel.
+    // gaya menentukan cara render sel pada snippet {#snippet sel(...)}.
     type Gaya = 'teks' | 'tebal' | 'plat' | 'mono' | 'rupiah' | 'badge' | 'role' | 'meter';
     interface Kolom { judul: string; gaya: Gaya; nilai: (r: Baris) => string | number; kanan?: boolean; }
     interface Visual { judul: string; batang?: Batang[]; donat?: Irisan[]; label?: string; legenda?: { jenis: string; nilai: string }[]; format?: (n: number) => string; tinggi?: number; lebar?: number; dalam?: number; }
@@ -50,10 +54,12 @@
     let error = $state('');
     let tumbuh = $state(false);
     let cari = $state('');
+    let tglLog = $state('');
 
+    // Ubah daftar string menjadi array { value, label } untuk dropdown select di FormModal.
     const opsi = (list: string[]) => list.map(v => ({ value: v, label: kapital(v) }));
 
-    // Pengaturan tab yang sedang dibuka.
+    // [KISI 5 - ANTI-DUPLIKASI UI] Susun konfigurasi kolom tabel, field form CRUD, dan visual grafik sesuai tab yang aktif.
     function pengaturan({ areas, tarif, kendaraan, users, logs }: Data): Tab {
         if (tab === 'area') {
             const terisi = areas.reduce((a, x) => a + Number(x.terisi), 0);
@@ -144,7 +150,7 @@
                 visual: { judul: 'Akun per role', label: 'akun', donat: data, legenda: data.map(d => ({ jenis: d.jenis, nilai: `${d.jumlah} akun` })) }
             };
         }
-        // Tab Log hanya bisa dibaca: tidak ada form tambah, ubah, atau hapus.
+        // [KISI 2 - LOG AKTIVITAS & FORMAT TANGGAL] Tab Log hanya bisa dibaca: tidak ada form tambah, ubah, atau hapus.
         const perUser: Record<string, number> = {};
         logs.forEach(l => perUser[l.username] = (perUser[l.username] || 0) + 1);
         return {
@@ -163,13 +169,22 @@
         };
     }
 
+    // [KISI 2 - FILTER/PENCARIAN TABEL & LOG] Saring baris berdasarkan ketikan pencarian + tanggal (khusus Log).
     const daftar = $derived.by(() => {
         if (!cfg) return [];
         const c = cfg, q = cari.trim().toLowerCase();
-        return q ? c.rows.filter(r => c.cari(r).toLowerCase().includes(q)) : c.rows;
+        return c.rows.filter(r => {
+            if (q && !c.cari(r).toLowerCase().includes(q)) return false;
+            if (tab === 'log' && tglLog && r.waktu) {
+                const d = new Date(r.waktu).toLocaleDateString('sv-SE');
+                if (d !== tglLog) return false;
+            }
+            return true;
+        });
     });
 
-    // Ambil semua data, lalu susun pengaturan tab yang aktif.
+    // [KISI 2 - SINKRONISASI TABEL CRUD] Ambil seluruh data master secara paralel (users, tarif, area, kendaraan, logs),
+    // update panel.areas untuk lantai 3D latar, lalu picu animasi tumbuh grafik batang.
     async function muat() {
         tumbuh = false;
         try {
@@ -186,7 +201,8 @@
         }
     }
 
-    // Buka form. row kosong berarti tambah, row terisi berarti ubah. Setelah berhasil, data dimuat ulang.
+    // Buka FormModal untuk Tambah (row = null) atau Ubah (row terisi).
+    // Menyertakan currentUserId agar backend mencatat pelaku perubahan ke tb_log_aktivitas.
     function form(c: Tab, row: Baris | null = null) {
         bukaForm({
             title: `${row ? 'Ubah' : 'Tambah'} ${c.nama}`,
@@ -203,6 +219,7 @@
         });
     }
 
+    // Minta konfirmasi pengguna, lalu kirim DELETE ke backend dengan query currentUserId untuk audit log.
     async function hapus(c: Tab, row: Baris) {
         if (!await konfirmasi(`Hapus ${c.nama} "${c.judul!(row)}"?`)) return;
         try {
@@ -214,9 +231,11 @@
         }
     }
 
+    // Muat ulang otomatis setiap kali prop 'tab' berubah (karena tab dibaca di dalam pengaturan()).
     $effect(() => { muat(); });
 </script>
 
+<!-- Snippet pemformatan tiap tipe sel tabel (tebal, plat, mono, rupiah, badge, role, progress meter) -->
 {#snippet sel(k: Kolom, r: Baris)}
     {@const v = k.nilai(r)}
     {#if k.gaya === 'tebal'}<b>{v}</b>
@@ -258,6 +277,9 @@
                 <article class="o-card o-card-tabel">
                     <header>
                         <input type="search" bind:value={cari} class="o-cari" placeholder="Cari {c.nama}..." aria-label="Cari {c.nama}">
+                        {#if tab === 'log'}
+                            <input type="date" bind:value={tglLog} class="o-cari" style="max-width:170px;" aria-label="Filter tanggal log">
+                        {/if}
                         {#if c.form}
                             <button class="o-btn" type="button" disabled={!!c.penuh} title={c.penuh} onclick={() => form(c)}><Ikon nama="plus" /> Tambah {c.nama}</button>
                         {/if}

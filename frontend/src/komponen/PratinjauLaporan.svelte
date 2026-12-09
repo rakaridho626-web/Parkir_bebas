@@ -1,4 +1,10 @@
 <script lang="ts">
+    // ============================================================================
+    // LAYAR PRATINJAU CETAK LAPORAN A4
+    // Menampilkan lembaran LaporanA4 interaktif (bisa dimiringkan dengan kursor)
+    // di sebelah kiri, dan panel kontrol warna, isi (lengkap/ringkasan), serta estimasi
+    // jumlah halaman di sebelah kanan sebelum memanggil window.print().
+    // ============================================================================
     import { tick } from 'svelte';
     import Ikon from './Ikon.svelte';
     import LaporanA4 from './LaporanA4.svelte';
@@ -6,7 +12,6 @@
     import { periode, rupiah } from '../lib/format';
     import type { Laporan } from '../lib/tipe';
 
-    // Layar pratinjau laporan: pilih warna dan isi, lihat perkiraan halaman, lalu cetak.
     let { laporan, mulai, sampai, onclose }: {
         laporan: Laporan;
         mulai: string;
@@ -22,9 +27,10 @@
     let kertas: HTMLElement;
     let wrap: HTMLElement;
 
+    // Hitung skala zoom kertas A4 (lebar 794px di 96 DPI) agar selalu muat di area pratinjau.
     const zoom = $derived(Math.min(0.8, (lebarMeja - 100) / 794).toFixed(3));
 
-    // Perkirakan jumlah halaman tiap pilihan berubah.
+    // Hitung ulang perkiraan jumlah halaman A4 (tinggi isi per halaman ~1024px) tiap kali mode warna/detail berubah.
     $effect(() => {
         void bw; void detail;
         tick().then(() => {
@@ -33,11 +39,13 @@
         });
     });
 
+    // Mainkan animasi keluar CSS selama 250ms sebelum komponen dilepas oleh induknya.
     function tutup() {
         keluar = true;
         setTimeout(onclose, 250);
     }
 
+    // Efek 3D lembut: miringkan lembaran kertas sesuai posisi pointer di area meja pratinjau.
     function miring(e: PointerEvent) {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
         wrap.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 14).toFixed(2)}deg`);
@@ -45,8 +53,10 @@
     }
 </script>
 
+<!-- Tekan Escape untuk menutup pratinjau -->
 <svelte:document onkeydown={e => { if (e.key === 'Escape') tutup(); }} />
 
+<!-- use:kePanel memindahkan elemen ke root .owner agar tampil full-screen di atas konten -->
 <div class="pv" class:keluar use:kePanel>
     <div class="pv-meja" role="presentation" bind:clientWidth={lebarMeja} onpointermove={miring}>
         <div class="pv-kertas-wrap" bind:this={wrap} style:zoom data-hal={Math.min(halaman, 3)}>

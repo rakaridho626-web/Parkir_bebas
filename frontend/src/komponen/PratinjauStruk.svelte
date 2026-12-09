@@ -1,22 +1,27 @@
 <script lang="ts">
+    // ============================================================================
+    // LAYAR PRATINJAU CETAK KARCIS / STRUK THERMAL 72MM
+    // Menampilkan pratinjau kertas thermal di kiri (bisa miring 3D mengikuti kursor)
+    // dan ringkasan kendaraan + tombol Cetak sekarang di sebelah kanan.
+    // ============================================================================
     import Ikon from './Ikon.svelte';
     import Struk from './Struk.svelte';
     import { cetak, fokus, kePanel } from '../lib/cetak';
     import { kapital } from '../lib/format';
     import type { Struk as DataStruk, Tiket } from '../lib/tipe';
 
-    // Layar pratinjau: kertas melayang di kiri, ringkasan dan tombol cetak di kanan.
     let { judul, data, onclose }: { judul: string; data: Tiket | DataStruk; onclose: () => void } = $props();
 
     let keluar = $state(false);
     let wrap: HTMLElement;
 
+    // Jalankan animasi keluar 250ms sebelum memanggil callback onclose.
     function tutup() {
         keluar = true;
         setTimeout(onclose, 250);
     }
 
-    // Kertas miring mengikuti kursor.
+    // Miringkan kertas struk secara 3D mengikuti posisi pointer di atas area pratinjau.
     function miring(e: PointerEvent) {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
         wrap.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 20).toFixed(2)}deg`);
@@ -26,6 +31,7 @@
 
 <svelte:document onkeydown={e => { if (e.key === 'Escape') tutup(); }} />
 
+<!-- Pindahkan ke .owner via use:kePanel agar overlay tampil penuh -->
 <div class="pv" class:keluar use:kePanel>
     <div class="pv-meja pv-meja-struk" role="presentation" onpointermove={miring}>
         <div class="pv-kertas-wrap pv-wrap-struk" bind:this={wrap}>

@@ -1,4 +1,4 @@
-// Bentuk data dari backend. Dipakai di semua halaman supaya salah nama kolom ketahuan saat build.
+// [KISI 5 - KONTRAK API & PAYLOAD] Bentuk data dari backend. Dipakai di semua halaman supaya salah nama kolom ketahuan saat build.
 
 export type Role = 'admin' | 'petugas' | 'owner';
 
@@ -78,6 +78,7 @@ export interface BarisRekap {
     waktu_keluar: string;
     durasi_jam: number;
     total_bayar: number;
+    status?: 'masuk' | 'keluar';
 }
 
 export interface Laporan {

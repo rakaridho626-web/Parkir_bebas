@@ -1,19 +1,28 @@
 <script lang="ts">
+    // ============================================================================
+    // KOMPONEN KERTAS THERMAL (KARCIS MASUK & STRUK PEMBAYARAN)
+    // Satu komponen dipakai untuk dua dokumen sesuai SPK:
+    // - Jika data tidak punya 'waktu_keluar' -> render sebagai KARCIS MASUK
+    // - Jika data punya 'waktu_keluar'       -> render sebagai STRUK PEMBAYARAN + total
+    // ============================================================================
     import { auth } from '../lib/auth.svelte';
     import { kapital, rupiah, tanggal } from '../lib/format';
     import type { Struk, Tiket } from '../lib/tipe';
 
-    // Kertas thermal. Tanpa waktu_keluar berarti karcis masuk, dengan waktu_keluar berarti struk pembayaran.
     let { data }: { data: Tiket | Struk } = $props();
 
+    // Deteksi apakah objek berjenis Struk (sudah keluar) atau masih Tiket masuk.
     const struk = $derived('waktu_keluar' in data ? data : null);
+    // Nama petugas diambil dari data transaksi atau fallback ke user yang sedang login.
     const petugas = $derived((struk ? struk.petugas_keluar : data.petugas_masuk) || auth.user?.nama_lengkap || '-');
 </script>
 
+<!-- Snippet pembantu agar tiap baris label-nilai di struk seragam -->
 {#snippet baris(label: string, nilai: string)}
     <div class="struk-row"><span>{label}</span><b>{nilai}</b></div>
 {/snippet}
 
+<!-- [KISI 3 - DATA WAJIB STRUK PARKIR] [KISI 5 - ANTI-DUPLIKASI UI] Template karcis masuk & struk pembayaran -->
 <div class="struk">
     <div class="struk-head"><b>PARKIR BEBAS</b><small>{struk ? 'STRUK PEMBAYARAN' : 'KARCIS MASUK'}</small></div>
     <div class="struk-kode">{data.kode_tiket}</div>

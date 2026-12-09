@@ -1,4 +1,10 @@
 <script lang="ts">
+    // ============================================================================
+    // HALAMAN REKAP TRANSAKSI OWNER
+    // Mengambil laporan transaksi selesai berdasarkan rentang tanggal, menghitung
+    // KPI ringkasan, menampilkan grafik batang 3D & donat 3D, serta menyediakan
+    // pratinjau cetak laporan A4 dan ekspor file CSV.
+    // ============================================================================
     import { tick } from 'svelte';
     import Batang3D from '../komponen/Batang3D.svelte';
     import Donat3D from '../komponen/Donat3D.svelte';
@@ -11,20 +17,21 @@
     import { toast } from '../lib/ui.svelte';
     import type { Laporan } from '../lib/tipe';
 
-    // Rekap transaksi owner sesuai rentang waktu yang diminta, bisa dicetak dan diekspor.
+    // Pilihan preset rentang tanggal cepat: [offset hari lalu, label tombol].
     const RENTANG = [[0, 'Hari ini'], [6, '7 hari'], [29, '30 hari']] as const;
 
     let mulai = $state(hariIni(-6));
     let sampai = $state(hariIni());
     let chip = $state<number | null>(6);
     let laporan = $state<Laporan | null>(null);
-    // Rentang milik laporan yang sedang tampil, bisa beda dari isi kotak tanggal yang belum ditampilkan.
+    // Menyimpan rentang tanggal milik data yang benar-benar sedang tampil (tidak berubah saat user baru mengedit input tanggal).
     let dimuat = $state({ mulai: hariIni(-6), sampai: hariIni() });
     let memuat = $state(true);
     let error = $state('');
     let tumbuh = $state(false);
     let pratinjau = $state(false);
 
+    // [KISI 4 - REKAP TRANSAKSI OWNER] Hitungan turunan reaktif ($derived) untuk KPI, grafik harian/mingguan, donat jenis, dan jam tersibuk.
     const rows = $derived(laporan?.data ?? []);
     const total = $derived(Number(laporan?.total_pendapatan) || 0);
     const n = $derived(rows.length);
@@ -35,7 +42,7 @@
     const tersibuk = $derived(hari.reduce((a, b) => b.nilai > a.nilai ? b : a, { nilai: 0, label: '-' }));
     const jamRamai = $derived(jam.reduce((a, b) => b.nilai > a.nilai ? b : a, { nilai: 0, label: '-' }));
 
-    // Ambil laporan dari backend sesuai tanggal.
+    // [KISI 4 - VALIDASI RENTANG TANGGAL] Ambil laporan dari GET /laporan sesuai rentang tanggal, tolak jika tanggal_awal > tanggal_akhir.
     async function tampilkan() {
         if (mulai > sampai) {
             toast('Tanggal awal tidak boleh setelah tanggal akhir.', 'err');
@@ -50,6 +57,7 @@
             laporan = await api.get<Laporan>(`/laporan?${q}`);
             dimuat = rentang;
             memuat = false;
+            // Tunggu DOM selesai merender elemen batang, lalu beri jeda 2 frame sebelum menambah class 'tumbuh'.
             await tick();
             requestAnimationFrame(() => requestAnimationFrame(() => tumbuh = true));
         } catch (err) {
@@ -58,6 +66,7 @@
         }
     }
 
+    // Terapkan preset cepat (Hari ini / 7 hari / 30 hari) dan langsung muat laporan.
     function pilihRentang(hariLalu: number) {
         chip = hariLalu;
         mulai = hariIni(-hariLalu);
@@ -65,12 +74,14 @@
         tampilkan();
     }
 
+    // Handler submit form filter tanggal kustom (hapus sorotan chip preset).
     function kirim(e: SubmitEvent) {
         e.preventDefault();
         chip = null;
         tampilkan();
     }
 
+    // Muat laporan 7 hari terakhir secara otomatis saat halaman dibuka.
     $effect(() => { tampilkan(); });
 </script>
 
@@ -148,13 +159,16 @@
                     {#if n}
                         <div class="o-table">
                             <table>
-                                <thead><tr><th>Kode Tiket</th><th>Plat</th><th>Jenis</th><th>Masuk</th><th>Keluar</th><th class="right">Durasi</th><th class="right">Bayar</th></tr></thead>
+                                <!-- [KISI 4 - STATUS TRANSAKSI AKTIF VS SELESAI] Kolom Status membedakan transaksi 'masuk' (Aktif) vs 'keluar' (Selesai) -->
+                                <thead><tr><th>Kode Tiket</th><th>Plat</th><th>Jenis</th><th>Status</th><th>Masuk</th><th>Keluar</th><th class="right">Durasi</th><th class="right">Bayar</th></tr></thead>
                                 <tbody>
                                     {#each rows as r (r.kode_tiket)}
+                                        {@const aktif = r.status === 'masuk' || !r.waktu_keluar}
                                         <tr>
                                             <td class="mono">{r.kode_tiket}</td>
                                             <td><span class="plat">{r.plat_nomor}</span></td>
                                             <td>{kapital(r.jenis_kendaraan)}</td>
+                                            <td><span class="badge" class:badge-aktif={aktif} class:badge-selesai={!aktif}>{aktif ? 'Aktif' : 'Selesai'}</span></td>
                                             <td>{tanggal(r.waktu_masuk)}</td>
                                             <td>{tanggal(r.waktu_keluar)}</td>
                                             <td class="right">{r.durasi_jam} jam</td>
@@ -165,6 +179,7 @@
                             </table>
                         </div>
                     {:else}
+                        <!-- [KISI 4 - EMPTY STATE] Pesan ramah saat tidak ada transaksi pada periode terpilih -->
                         <p class="o-note">Tidak ada transaksi selesai di periode ini.</p>
                     {/if}
                 </article>

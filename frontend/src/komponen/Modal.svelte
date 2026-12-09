@@ -1,4 +1,9 @@
 <script lang="ts">
+    // ============================================================================
+    // KOMPONEN DIALOG MODAL DASAR
+    // Menyediakan kerangka popup dengan backdrop gelap, judul, slot isi (children),
+    // slot footer opsional, serta penutupan otomatis lewat tombol Escape atau klik area luar.
+    // ============================================================================
     import type { Snippet } from 'svelte';
     import Ikon from './Ikon.svelte';
 
@@ -9,9 +14,11 @@
         footer?: Snippet;
     } = $props();
 
+    // Referensi ke elemen backdrop luar untuk mendeteksi klik di luar kotak dialog.
     let wrap: HTMLElement;
 </script>
 
+<!-- Tutup dialog saat pengguna menekan tombol Escape di keyboard -->
 <svelte:document onkeydown={e => { if (e.key === 'Escape') onclose(); }} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

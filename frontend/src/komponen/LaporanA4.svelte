@@ -1,10 +1,17 @@
 <script lang="ts">
+    // ============================================================================
+    // DOKUMEN LAPORAN REKAP A4 (SIAP CETAK / PDF)
+    // Merender lembaran laporan resmi berisi kop, KPI ringkasan, tabel per jenis,
+    // tabel per hari/minggu, tabel detail transaksi opsional, dan blok tanda tangan Owner.
+    // ============================================================================
     import { auth } from '../lib/auth.svelte';
     import { kapital, periode, rupiah, tanggal } from '../lib/format';
     import { kelompokHari, perJenis } from '../lib/grafik';
     import type { Laporan } from '../lib/tipe';
 
-    // Laporan A4. bw = hitam-putih, detail = sertakan tabel detail transaksi.
+    // Props:
+    // - bw: true untuk mode cetak hitam-putih (hemat tinta)
+    // - detail: true menyertakan tabel seluruh transaksi, false hanya ringkasan
     let { laporan, mulai, sampai, bw = false, detail = true }: {
         laporan: Laporan;
         mulai: string;
@@ -13,6 +20,7 @@
         detail?: boolean;
     } = $props();
 
+    // Urutkan transaksi dari waktu keluar paling awal ke paling akhir untuk daftar kronologis.
     const rows = $derived([...laporan.data].sort((x, y) => +new Date(x.waktu_keluar) - +new Date(y.waktu_keluar)));
     const total = $derived(Number(laporan.total_pendapatan) || 0);
     const n = $derived(rows.length);
@@ -22,7 +30,7 @@
     const maxHari = $derived(Math.max(1, ...hari.map(h => h.nilai)));
     const rataDurasi = $derived(n ? rows.reduce((a, r) => a + Number(r.durasi_jam), 0) / n : 0);
 
-    // Hitung jumlah transaksi per tanggal.
+    // Hitung jumlah transaksi per tanggal keluar untuk kolom 'Transaksi' di tabel harian.
     const jmlHari = $derived.by(() => {
         const hasil: Record<string, number> = {};
         for (const r of rows) {
@@ -32,6 +40,7 @@
         return hasil;
     });
 
+    // Buat nomor dokumen unik berdasarkan tanggal & jam cetak saat ini (contoh: LAP-20261202-2058).
     const sekarang = new Date();
     const nama = auth.user?.nama_lengkap ?? '-';
     const nomor = `LAP-${sekarang.toLocaleDateString('sv-SE').replace(/-/g, '')}-${String(sekarang.getHours()).padStart(2, '0')}${String(sekarang.getMinutes()).padStart(2, '0')}`;
@@ -40,6 +49,7 @@
 </script>
 
 <div class="lp" class:bw>
+    <!-- Kop surat dan identitas nomor laporan -->
     <header class="lp-kop">
         <div class="lp-brand">
             <span class="lp-logo">P</span>

@@ -1,11 +1,15 @@
 <script lang="ts">
+    // ============================================================================
+    // LATAR BELAKANG LANTAI PARKIR ISOMETRIK CSS 3D
+    // Menampilkan visualisasi area parkir real-time di belakang semua panel kerja.
+    // Jumlah kotak menyala mewakili jumlah kendaraan yang sedang terparkir di tiap area.
+    // ============================================================================
     import { panel } from '../lib/panel.svelte';
     import type { Area } from '../lib/tipe';
 
-    // Lantai parkir isometrik di latar panel. Jumlah kotak menyala = kendaraan yang parkir.
-
-    // Acak urutan slot, tapi hasilnya selalu sama untuk seed yang sama,
-    // supaya slot yang menyala tidak berpindah-pindah tiap data diperbarui.
+    // Generator acak deterministik (Linear Congruential Generator + Fisher-Yates shuffle).
+    // Menggunakan id area sebagai seed agar posisi slot yang menyala tetap konsisten
+    // dan tidak melompat-lompat tiap kali polling 10 detik memperbarui data.
     function urutanAcak(n: number, seed: number): number[] {
         const idx = [...Array(n).keys()];
         let s = seed * 9301 + 49297;
@@ -17,16 +21,20 @@
         return idx;
     }
 
-    // Area sangat besar (di atas 120 slot) digambar 1 kotak mewakili beberapa slot.
+    // Hitung skala kotak grid untuk satu area:
+    // - Area kapasitas <= 120 slot: 1 kotak = 1 slot asli
+    // - Area raksasa (> 120 slot): 1 kotak mewakili 'per' slot agar tampilan tetap muat
     function olah(a: Area) {
         const per = Math.max(1, Math.ceil(a.kapasitas / 120));
         const kotak = Math.ceil(a.kapasitas / per);
         let nyala = Math.min(kotak, Math.round(a.terisi / per));
+        // Jika ada minimal 1 kendaraan tapi pembulatan 0, paksa minimal 1 kotak menyala.
         if (a.terisi > 0 && nyala === 0) nyala = 1;
         return { per, kotak, penuh: a.terisi >= a.kapasitas, on: new Set(urutanAcak(kotak, a.id).slice(0, nyala)) };
     }
 </script>
 
+<!-- Panggung miring 3D yang bergerak parallax mengikuti CSS vars --mx dan --my dari Panel.svelte -->
 <div class="lot-stage" aria-hidden="true">
     <div class="lot-tilt">
         <div class="lot-plane">
@@ -45,6 +53,7 @@
                     </div>
                 </div>
             {/each}
+            <!-- Garis animasi cahaya yang melintas di lantai parkir -->
             <span class="lot-streak s1"></span><span class="lot-streak s2"></span>
         </div>
     </div>

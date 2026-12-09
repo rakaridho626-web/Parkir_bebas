@@ -1,4 +1,11 @@
 <script lang="ts">
+    // ============================================================================
+    // HALAMAN POS GERBANG PETUGAS (TRANSAKSI MASUK & KELUAR)
+    // Menangani alur lengkap petugas di gerbang:
+    // 1. Mencatat kendaraan masuk (dengan auto-fill jenis dari master kendaraan) -> cetak karcis
+    // 2. Menghitung estimasi biaya keluar berdasarkan kode tiket/plat -> bayar -> cetak struk
+    // 3. Menampilkan daftar kendaraan yang sedang terparkir dengan filter cepat
+    // ============================================================================
     import Ikon from '../komponen/Ikon.svelte';
     import PratinjauStruk from '../komponen/PratinjauStruk.svelte';
     import { api } from '../lib/api';
@@ -8,21 +15,22 @@
     import { toast, ulang } from '../lib/ui.svelte';
     import type { Area, Estimasi, Kendaraan, Stats, Struk, Tarif, Tiket, User } from '../lib/tipe';
 
-    // Pos gerbang petugas: kendaraan masuk, keluar, cetak karcis dan struk.
-    // Isi form tidak hilang saat data diperbarui otomatis.
     let { user }: { user: User } = $props();
 
+    // Data referensi & daftar kendaraan aktif dari backend.
     let stats = $state<Stats | null>(null);
     let tarif = $state<Tarif[]>([]);
     let kendaraan = $state<Kendaraan[]>([]);
     let aktif = $state<Tiket[]>([]);
     let error = $state('');
 
+    // [KISI 3 - PERFORMA FORM ANTREAN PADAT] State form Kendaraan Masuk (terpisah agar tidak ter-reset saat polling 15 detik berjalan).
     let plat = $state('');
     let idTarif = $state<number | ''>('');
     let idArea = $state<number | ''>('');
     let simpan = $state(false);
 
+    // State panel Kendaraan Keluar & tabel pencarian bawah.
     let cari = $state('');
     let saring = $state('');
     let tagihan = $state<{ transaksi: Tiket; estimasi: Estimasi } | null>(null);
@@ -32,16 +40,19 @@
     let membayar = $state(false);
     let fKeluar: HTMLFormElement;
 
+    // Jika terisi, membuka overlay PratinjauStruk (untuk karcis masuk atau struk pembayaran).
     let pratinjau = $state<{ judul: string; data: Tiket | Struk } | null>(null);
 
     const SAPA_KELUAR = 'Cari kode tiket atau plat, atau pilih kendaraan dari daftar di bawah.';
 
+    // [KISI 3 - DAFTAR & PENCARIAN KENDARAAN AKTIF] Daftar kendaraan parkir aktif yang disaring berdasarkan ketikan di kolom pencarian tabel.
     const daftar = $derived.by(() => {
         const q = saring.trim().toLowerCase();
         return q ? aktif.filter(x => `${x.plat_nomor} ${x.kode_tiket} ${x.nama_area}`.toLowerCase().includes(q)) : aktif;
     });
 
-    // Ambil data terbaru. Hanya angka, pilihan, dan tabel yang berubah, jadi form yang sedang diisi aman.
+    // Muat ulang statistik, daftar tarif, area, master kendaraan, dan kendaraan yang masih parkir.
+    // Hanya memperbarui state data tampilan; state input form tetap utuh.
     async function muat() {
         try {
             const [s, t, a, k, m] = await Promise.all([
@@ -58,12 +69,14 @@
         }
     }
 
+    // Muat awal + auto-refresh tiap 15 detik.
     $effect(() => {
         muat();
         return ulang(muat, 15000);
     });
 
-    // Plat yang terdaftar langsung memilih jenis kendaraannya.
+    // Jika plat nomor yang diketik sudah terdaftar di data master kendaraan,
+    // otomatis pilih dropdown jenis tarif yang sesuai.
     function isiPlat() {
         const p = plat.trim().toUpperCase();
         const k = kendaraan.find(x => x.plat_nomor === p);
@@ -71,7 +84,7 @@
         if (t) idTarif = t.id;
     }
 
-    // Simpan kendaraan masuk. Tombol dimatikan sementara supaya tidak terkirim dua kali.
+    // [KISI 3 - FORM MASUK & NORMALISASI PLAT] Catat kendaraan masuk ke POST /transaksi/masuk, reset form, tampilkan pratinjau karcis, dan refresh data.
     async function masuk(e: SubmitEvent) {
         e.preventDefault();
         simpan = true;
@@ -93,14 +106,14 @@
         }
     }
 
-    // Kembalikan kotak kendaraan keluar ke kondisi awal.
+    // Reset panel Kendaraan Keluar ke keadaan awal.
     function bersihkanKeluar() {
         cari = '';
         tagihan = null;
         pesanKeluar = '';
     }
 
-    // Tampilkan rincian biaya. Pembayaran baru terjadi setelah petugas menekan tombol bayar.
+    // [KISI 3 - HITUNG DURASI & BIAYA KELUAR] Tahap 1 keluar: hitung durasi dan estimasi total biaya di backend tanpa menyelesaikan transaksi.
     async function cekBiaya(search: string) {
         tagihan = null;
         pesanKeluar = '';
@@ -115,6 +128,7 @@
         }
     }
 
+    // Tahap 2 keluar: konfirmasi pembayaran ke POST /transaksi/bayar, lalu buka pratinjau struk resmi.
     async function bayar() {
         if (!tagihan) return;
         membayar = true;
@@ -131,6 +145,7 @@
         }
     }
 
+    // Dipanggil dari tombol "Proses keluar" di tabel: isi input pencarian, hitung biaya, lalu scroll ke form keluar.
     function prosesKeluar(kode: string) {
         cari = kode;
         cekBiaya(kode);

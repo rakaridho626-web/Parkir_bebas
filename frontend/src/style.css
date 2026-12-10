@@ -454,17 +454,22 @@ th.right, td.right { text-align: right; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); }
 @keyframes muncul { from { opacity: 0; transform: scale(.96); } }
 
-.toast-root { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: grid; gap: 8px; }
+.toast-root {
+    position: fixed; left: 50%; top: 24px; transform: translateX(-50%);
+    z-index: 60; display: grid; justify-items: center; gap: 8px;
+    pointer-events: none;
+}
 .toast {
-    max-width: 340px; padding: 12px 16px;
-    font-weight: 500; color: #fff; background: rgba(10, 22, 54, .92);
+    max-width: min(420px, calc(100vw - 32px)); padding: 12px 18px;
+    text-align: center;
+    font-weight: 500; color: #fff; background: rgba(10, 22, 54, .94);
     border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: 10px;
     backdrop-filter: blur(12px);
     box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
     transition: opacity .3s, transform .3s;
 }
 .toast-err { border-left-color: var(--danger); }
-.toast.hide { opacity: 0; transform: translateY(6px); }
+.toast.hide { opacity: 0; transform: translateY(-6px); }
 
 /* ---------- Struk thermal (pratinjau & cetak) ---------- */
 .struk { width: 100%; max-width: 280px; margin: 0 auto; font: 12.5px/1.45 var(--mono); color: #000; }
@@ -998,6 +1003,28 @@ th.right, td.right { text-align: right; }
 .detail-aksi { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .detail-aksi .o-btn { height: 46px; }
 .detail-aksi .btn-glow { margin-top: 0; }
+.metode-bayar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.metode-bayar button {
+    height: 36px; border-radius: 10px; border: 1px solid var(--garis);
+    background: rgba(10, 20, 50, .55); color: var(--teks-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+}
+.metode-bayar button:hover { color: #fff; border-color: var(--aksen); }
+.metode-bayar button.aktif { color: #fff; background: var(--aksen); border-color: var(--aksen); box-shadow: 0 6px 18px -6px var(--aksen); }
+.qr-box {
+    display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px;
+    background: rgba(10, 20, 50, .65); border: 1px dashed var(--garis);
+}
+.qr-frame {
+    flex: none; padding: 6px; border-radius: 10px; background: #fff; line-height: 0;
+    box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .6);
+}
+.qr-frame svg { display: block; width: 132px; height: 132px; }
+.qr-info { display: grid; gap: 4px; min-width: 0; }
+.qr-info > b { font-size: 14px; color: #fff; }
+.qr-info > span { font-size: 12.5px; color: var(--teks-2); }
+.qr-info > span b { color: #fff; }
+.qr-info > small { font-size: 11px; color: var(--muted); word-break: break-all; }
 .o-card.o-card-tabel header { align-items: center; margin-bottom: 12px; }
 .o-cari { width: 260px; height: 36px; font-size: 13px; }
 .o-table { max-height: 58vh; margin-top: 0; }

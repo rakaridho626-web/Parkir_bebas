@@ -9,7 +9,7 @@
     import Donat3D from '../komponen/Donat3D.svelte';
     import Ikon from '../komponen/Ikon.svelte';
     import { api } from '../lib/api';
-    import { kapital, rupiah, tanggal } from '../lib/format';
+    import { hariIni, kapital, rupiah, tanggal } from '../lib/format';
     import { perJenis, putarChart, rupiahSingkat, WARNA_JENIS, type Batang, type Irisan } from '../lib/grafik';
     import { panel } from '../lib/panel.svelte';
     import { bukaForm, konfirmasi, toast } from '../lib/ui.svelte';
@@ -278,7 +278,7 @@
                     <header>
                         <input type="search" bind:value={cari} class="o-cari" placeholder="Cari {c.nama}..." aria-label="Cari {c.nama}">
                         {#if tab === 'log'}
-                            <input type="date" bind:value={tglLog} class="o-cari" style="max-width:170px;" aria-label="Filter tanggal log">
+                            <input type="date" bind:value={tglLog} max={hariIni()} class="o-cari" style="max-width:170px;" aria-label="Filter tanggal log">
                         {/if}
                         {#if c.form}
                             <button class="o-btn" type="button" disabled={!!c.penuh} title={c.penuh} onclick={() => form(c)}><Ikon nama="plus" /> Tambah {c.nama}</button>

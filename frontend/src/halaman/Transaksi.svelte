@@ -11,6 +11,7 @@
     import { api } from '../lib/api';
     import { fokus } from '../lib/cetak';
     import { kapital, lama, rupiah, tanggal } from '../lib/format';
+    import { buatQrSvgPath } from '../lib/qr';
     import { panel } from '../lib/panel.svelte';
     import { toast, ulang } from '../lib/ui.svelte';
     import type { Area, Estimasi, Kendaraan, Stats, Struk, Tarif, Tiket, User } from '../lib/tipe';
@@ -38,7 +39,16 @@
     let errorKeluar = $state(false);
     let menghitung = $state(false);
     let membayar = $state(false);
+    let metode = $state<'tunai' | 'qris'>('tunai');
     let fKeluar: HTMLFormElement;
+
+    // QR pembayaran QRIS dinamis sesuai tiket & nominal yang aktif
+    const qrBayar = $derived.by(() => {
+        if (!tagihan || metode !== 'qris') return null;
+        const t = tagihan.transaksi;
+        const isi = `QRIS|PARKIR-BEBAS|${t.kode_tiket}|${t.plat_nomor}|RP${tagihan.estimasi.total_bayar}`;
+        return buatQrSvgPath(isi);
+    });
 
     // Jika terisi, membuka overlay PratinjauStruk (untuk karcis masuk atau struk pembayaran).
     let pratinjau = $state<{ judul: string; data: Tiket | Struk } | null>(null);
@@ -75,11 +85,14 @@
         return ulang(muat, 15000);
     });
 
+    // Cek apakah plat nomor sudah terdaftar di data master kendaraan (jenis kendaraan dikunci agar sama).
+    const kendaraanCocok = $derived(kendaraan.find(x => x.plat_nomor.trim().toUpperCase() === plat.trim().toUpperCase()));
+
     // Jika plat nomor yang diketik sudah terdaftar di data master kendaraan,
     // otomatis pilih dropdown jenis tarif yang sesuai.
     function isiPlat() {
         const p = plat.trim().toUpperCase();
-        const k = kendaraan.find(x => x.plat_nomor === p);
+        const k = kendaraan.find(x => x.plat_nomor.trim().toUpperCase() === p);
         const t = k && tarif.find(x => x.jenis_kendaraan.toLowerCase() === k.jenis_kendaraan.toLowerCase());
         if (t) idTarif = t.id;
     }
@@ -111,6 +124,7 @@
         cari = '';
         tagihan = null;
         pesanKeluar = '';
+        metode = 'tunai';
     }
 
     // [KISI 3 - HITUNG DURASI & BIAYA KELUAR] Tahap 1 keluar: hitung durasi dan estimasi total biaya di backend tanpa menyelesaikan transaksi.
@@ -179,8 +193,8 @@
                     {/each}
                 </datalist>
                 <div class="o-form-dua">
-                    <label>Jenis kendaraan
-                        <select name="id_tarif" bind:value={idTarif} required>
+                    <label>Jenis kendaraan {kendaraanCocok ? '(terkunci sesuai master)' : ''}
+                        <select name="id_tarif" bind:value={idTarif} disabled={!!kendaraanCocok} required>
                             <option value="">Pilih jenis</option>
                             {#each tarif as x (x.id)}
                                 <option value={x.id}>{kapital(x.jenis_kendaraan)} · {rupiah(x.tarif_per_jam)}/jam</option>
@@ -223,9 +237,28 @@
                         <dt>Lama</dt><dd>{lama(t.waktu_masuk)} · dihitung {tagihan.estimasi.durasi_jam} jam</dd>
                     </dl>
                     <div class="total"><span>Total bayar</span><b>{rupiah(tagihan.estimasi.total_bayar)}</b></div>
+                    <div class="metode-bayar" role="group" aria-label="Metode pembayaran">
+                        <button type="button" class:aktif={metode === 'tunai'} onclick={() => metode = 'tunai'}>Tunai</button>
+                        <button type="button" class:aktif={metode === 'qris'} onclick={() => metode = 'qris'}>QRIS</button>
+                    </div>
+                    {#if metode === 'qris' && qrBayar}
+                        <div class="qr-box">
+                            <div class="qr-frame">
+                                <svg viewBox={`0 0 ${qrBayar.ukuran} ${qrBayar.ukuran}`} width="168" height="168" shape-rendering="crispEdges" role="img" aria-label={`QRIS pembayaran ${rupiah(tagihan.estimasi.total_bayar)}`}>
+                                    <rect width={qrBayar.ukuran} height={qrBayar.ukuran} fill="#fff" />
+                                    <path d={qrBayar.path} fill="#0b1224" />
+                                </svg>
+                            </div>
+                            <div class="qr-info">
+                                <b>QRIS Parkir Bebas</b>
+                                <span>Scan QR untuk bayar <b>{rupiah(tagihan.estimasi.total_bayar)}</b></span>
+                                <small class="mono">{t.kode_tiket} · {t.plat_nomor}</small>
+                            </div>
+                        </div>
+                    {/if}
                     <div class="detail-aksi">
                         <button class="o-btn ghost" type="button" onclick={bersihkanKeluar}>Batal</button>
-                        <button class="btn-glow" type="button" disabled={membayar} onclick={bayar}><Ikon nama="print" /> Terima bayar & cetak struk</button>
+                        <button class="btn-glow" type="button" disabled={membayar} onclick={bayar}><Ikon nama="print" /> {metode === 'qris' ? 'Konfirmasi QRIS & cetak struk' : 'Terima bayar & cetak struk'}</button>
                     </div>
                 </div>
             {:else if pesanKeluar}

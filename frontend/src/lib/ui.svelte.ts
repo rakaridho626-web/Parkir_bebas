@@ -24,19 +24,23 @@ export const ui = $state<{ toasts: Toast[]; form: FormModal | null; konfirmasi: 
     toasts: [], form: null, konfirmasi: null
 });
 
-// Counter inkremental agar tiap toast memiliki id unik.
+// Counter inkremental dan referensi timer agar toast tidak menumpuk/spam.
 let nomor = 0;
+let timerHilang: ReturnType<typeof setTimeout> | undefined;
+let timerHapus: ReturnType<typeof setTimeout> | undefined;
 
-// Tampilkan notifikasi toast di pojok kanan bawah.
+// Tampilkan notifikasi toast di tengah atas (maksimal 1 aktif agar tidak spam).
 // Setelah 2,8 detik mulai animasi keluar (hilang = true), lalu dihapus total pada detik ke-3,2.
 export function toast(pesan: string, tipe: Toast['tipe'] = 'ok') {
+    if (timerHilang) clearTimeout(timerHilang);
+    if (timerHapus) clearTimeout(timerHapus);
     const id = ++nomor;
-    ui.toasts.push({ id, pesan, tipe, hilang: false });
-    setTimeout(() => {
+    ui.toasts = [{ id, pesan, tipe, hilang: false }];
+    timerHilang = setTimeout(() => {
         const t = ui.toasts.find(x => x.id === id);
         if (t) t.hilang = true;
     }, 2800);
-    setTimeout(() => { ui.toasts = ui.toasts.filter(x => x.id !== id); }, 3200);
+    timerHapus = setTimeout(() => { ui.toasts = ui.toasts.filter(x => x.id !== id); }, 3200);
 }
 
 // Pengganti confirm() bawaan browser berbasis Promise.

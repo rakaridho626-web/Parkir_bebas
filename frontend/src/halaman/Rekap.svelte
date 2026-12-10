@@ -5,7 +5,7 @@
     // KPI ringkasan, menampilkan grafik batang 3D & donat 3D, serta menyediakan
     // pratinjau cetak laporan A4 dan ekspor file CSV.
     // ============================================================================
-    import { tick } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import Batang3D from '../komponen/Batang3D.svelte';
     import Donat3D from '../komponen/Donat3D.svelte';
     import Ikon from '../komponen/Ikon.svelte';
@@ -42,8 +42,13 @@
     const tersibuk = $derived(hari.reduce((a, b) => b.nilai > a.nilai ? b : a, { nilai: 0, label: '-' }));
     const jamRamai = $derived(jam.reduce((a, b) => b.nilai > a.nilai ? b : a, { nilai: 0, label: '-' }));
 
-    // [KISI 4 - VALIDASI RENTANG TANGGAL] Ambil laporan dari GET /laporan sesuai rentang tanggal, tolak jika tanggal_awal > tanggal_akhir.
+    // [KISI 4 - VALIDASI RENTANG TANGGAL] Ambil laporan dari GET /laporan sesuai rentang tanggal, tolak jika > hari ini atau tanggal_awal > tanggal_akhir.
     async function tampilkan() {
+        const batas = hariIni();
+        if (mulai > batas || sampai > batas) {
+            toast('Tanggal rekap transaksi tidak boleh lewat dari hari ini.', 'err');
+            return;
+        }
         if (mulai > sampai) {
             toast('Tanggal awal tidak boleh setelah tanggal akhir.', 'err');
             return;
@@ -81,8 +86,8 @@
         tampilkan();
     }
 
-    // Muat laporan 7 hari terakhir secara otomatis saat halaman dibuka.
-    $effect(() => { tampilkan(); });
+    // Muat laporan 7 hari terakhir sekali saat halaman dibuka (tidak memicu ulang saat user mengedit input tanggal).
+    onMount(() => { tampilkan(); });
 </script>
 
 <section class="o-rekap">
@@ -99,9 +104,9 @@
                 {/each}
             </div>
             <div class="o-range">
-                <input type="date" bind:value={mulai} required aria-label="Dari tanggal">
+                <input type="date" bind:value={mulai} max={hariIni()} required aria-label="Dari tanggal">
                 <span>–</span>
-                <input type="date" bind:value={sampai} required aria-label="Sampai tanggal">
+                <input type="date" bind:value={sampai} max={hariIni()} required aria-label="Sampai tanggal">
                 <button class="o-btn" type="submit">Tampilkan</button>
                 <button class="o-btn ghost" type="button" disabled={memuat || !n} onclick={() => pratinjau = true}><Ikon nama="print" /> Cetak</button>
                 <button class="o-btn ghost" type="button" disabled={memuat || !n} onclick={() => unduhCsv(rows, total, dimuat.mulai, dimuat.sampai)}><Ikon nama="unduh" /> Export</button>
